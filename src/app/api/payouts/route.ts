@@ -47,14 +47,10 @@ export async function POST(req: NextRequest) {
         ...(profile?.payment_details || {}),
         ...paymentDetails,
       };
-      await db.updateProfile(user.id, {
+      await db.updateProfileAsync(user.id, {
         payment_details: mergedDetails,
         ...(paymentMethod ? { payment_method: paymentMethod as PaymentMethodType } : {}),
       });
-      const updatedProfile = db.getProfileById(user.id);
-      if (updatedProfile) {
-        await db.syncProfileToSupabase(updatedProfile);
-      }
     }
 
     if (!paymentMethod && profile?.payment_method) {
@@ -78,7 +74,7 @@ export async function POST(req: NextRequest) {
     );
 
     if (paymentMethod && profile && profile.payment_method !== paymentMethod) {
-      db.updateProfile(user.id, { payment_method: paymentMethod as PaymentMethodType });
+      await db.updateProfileAsync(user.id, { payment_method: paymentMethod as PaymentMethodType });
     }
 
     const currency = getLocalCurrency(profile?.country, payout.payment_method);

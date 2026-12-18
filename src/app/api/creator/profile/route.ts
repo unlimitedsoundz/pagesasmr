@@ -29,6 +29,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const {
       displayName,
+      display_name,
       country,
       bio,
       avatarUrl,
@@ -39,11 +40,18 @@ export async function PATCH(req: NextRequest) {
       payment_details,
     } = body;
 
+    const resolvedDisplayName = displayName !== undefined ? displayName : display_name;
     const resolvedMethod = paymentMethod !== undefined ? paymentMethod : payment_method;
     const resolvedDetails = paymentDetails !== undefined ? paymentDetails : payment_details;
 
+    if (resolvedDisplayName !== undefined) {
+      if (typeof resolvedDisplayName !== 'string' || !resolvedDisplayName.trim()) {
+        return NextResponse.json({ error: 'Display name cannot be empty.' }, { status: 400 });
+      }
+    }
+
     const updated = await db.updateProfileAsync(user.id, {
-      ...(displayName !== undefined ? { display_name: displayName.trim() } : {}),
+      ...(resolvedDisplayName !== undefined ? { display_name: resolvedDisplayName.trim() } : {}),
       ...(country !== undefined ? { country: country.trim() } : {}),
       ...(bio !== undefined ? { bio: bio.trim() } : {}),
       ...(avatarUrl !== undefined ? { avatar_url: avatarUrl } : {}),

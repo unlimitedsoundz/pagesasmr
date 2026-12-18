@@ -6,7 +6,7 @@ import { db } from '@/lib/db';
 export async function GET() {
   try {
     const user = await requireUser();
-    const profile = db.getProfileById(user.id);
+    const profile = await db.getProfileByIdAsync(user.id);
     if (!profile) {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
     }
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const timestamp = new Date().toISOString();
     const cleanSignature = signature_name.trim();
 
-    const updated = db.updateProfile(user.id, {
+    const updated = await db.updateProfileAsync(user.id, {
       agreement_signed: true,
       agreement_signed_at: timestamp,
       agreement_signature_name: cleanSignature,

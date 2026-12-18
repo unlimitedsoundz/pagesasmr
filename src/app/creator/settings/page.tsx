@@ -81,8 +81,14 @@ export default function CreatorSettingsPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to delete account.');
       toast.success('Your account has been permanently deleted.', 'Account Deleted');
       setShowDeleteModal(false);
+      try {
+        localStorage.removeItem('pinkroom_notif_prefs');
+        localStorage.removeItem('pinkroom_payment_method');
+        localStorage.removeItem('pinkroom_payment_details');
+        localStorage.removeItem('pinkroom_display_name');
+      } catch {}
       setTimeout(() => {
-        window.location.href = '/login';
+        window.location.href = '/auth/login';
       }, 800);
     } catch (err: any) {
       toast.error(err.message || 'Error deleting account.');
@@ -183,7 +189,7 @@ export default function CreatorSettingsPage() {
     const darkActive = document.documentElement.classList.contains('dark');
     setIsDark(darkActive);
 
-    // Load stored settings from localStorage if present
+    // Load notification preferences from localStorage if present
     try {
       const storedNotifs = localStorage.getItem('pinkroom_notif_prefs');
       if (storedNotifs) {
@@ -192,29 +198,6 @@ export default function CreatorSettingsPage() {
         if (typeof parsed.payoutUpdates === 'boolean') setPayoutUpdates(parsed.payoutUpdates);
         if (typeof parsed.recordingReminders === 'boolean') setRecordingReminders(parsed.recordingReminders);
       }
-
-      const storedMethod = localStorage.getItem('pinkroom_payment_method');
-      if (storedMethod) setPaymentMethod(storedMethod);
-
-      const storedDetails = localStorage.getItem('pinkroom_payment_details');
-      if (storedDetails) {
-        try {
-          const d = JSON.parse(storedDetails);
-          if (d.beneficiaryName) setBeneficiaryName(d.beneficiaryName);
-          if (d.nigerianBankName) setNigerianBankName(d.nigerianBankName);
-          if (d.nigerianAccountNumber) setNigerianAccountNumber(d.nigerianAccountNumber);
-          if (d.mobileNetwork) setMobileNetwork(d.mobileNetwork);
-          if (d.mobileNumber) setMobileNumber(d.mobileNumber);
-          if (d.wiseEmail) setWiseEmail(d.wiseEmail);
-          if (d.paypalEmail) setPaypalEmail(d.paypalEmail);
-          if (d.bankName) setBankName(d.bankName);
-          if (d.routingNumber) setRoutingNumber(d.routingNumber);
-          if (d.accountNumber) setAccountNumber(d.accountNumber);
-        } catch {}
-      }
-
-      const storedName = localStorage.getItem('pinkroom_display_name');
-      if (storedName) setDisplayName(storedName);
     } catch {}
 
       fetch('/api/creator/profile', { cache: 'no-store' })
@@ -341,17 +324,35 @@ export default function CreatorSettingsPage() {
   };
 
   const handleSaveProfile = async () => {
+    const trimmedName = displayName.trim();
+    if (!trimmedName) {
+      toast.error('Please enter a valid display name.', 'Display Name Required');
+      return;
+    }
+
     setSavingProfile(true);
     try {
-      localStorage.setItem('pinkroom_display_name', displayName.trim());
       const res = await fetch('/api/creator/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: displayName.trim() }),
+        body: JSON.stringify({ displayName: trimmedName, display_name: trimmedName }),
       });
-      toast.success('Your display name has been updated for this preview.', 'Profile saved');
-    } catch {
-      toast.success('Preview profile updated.', 'Preferences saved');
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update display name.');
+      }
+
+      const savedName = data?.profile?.display_name || trimmedName;
+      if (data?.profile) {
+        setProfile(data.profile);
+      }
+      setDisplayName(savedName);
+      try {
+        localStorage.setItem('pinkroom_display_name', savedName);
+      } catch {}
+      toast.success('Your display name has been updated.', 'Profile saved');
+    } catch (err: any) {
+      toast.error(err.message || 'Could not save display name. Please try again.', 'Update Failed');
     } finally {
       setSavingProfile(false);
     }
@@ -485,9 +486,6 @@ export default function CreatorSettingsPage() {
     }
 
     try {
-      localStorage.setItem('pinkroom_payment_method', paymentMethod);
-      localStorage.setItem('pinkroom_payment_details', JSON.stringify(details));
-
       const res = await fetch('/api/creator/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -500,6 +498,10 @@ export default function CreatorSettingsPage() {
         const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to save payout details');
       }
+      try {
+        localStorage.setItem('pinkroom_payment_method', paymentMethod);
+        localStorage.setItem('pinkroom_payment_details', JSON.stringify(details));
+      } catch {}
       setProfile((prev: any) =>
         prev
           ? {
