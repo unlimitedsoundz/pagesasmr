@@ -300,7 +300,7 @@ export interface Testimonial {
   payment_method?: string;
   rating: number; // 1 to 5
   review: string;
-  proof_image_url: string;
+  proof_image_url?: string;
   created_at: string;
   status: 'APPROVED' | 'PENDING' | 'REJECTED';
 }

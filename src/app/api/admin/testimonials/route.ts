@@ -44,14 +44,24 @@ export async function PATCH(req: NextRequest) {
   try {
     const adminUser = await requireAdmin();
     const body = await req.json();
-    const { id, action } = body;
+    const { id, action, review, rating } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Testimonial ID is required.' }, { status: 400 });
     }
 
+    await db.syncTestimonialsFromSupabase().catch(() => {});
+
     let updatedTestimonial;
-    if (action === 'APPROVE') {
+    if (action === 'EDIT') {
+      if (review !== undefined && (typeof review !== 'string' || !review.trim())) {
+        return NextResponse.json({ error: 'Review text cannot be empty.' }, { status: 400 });
+      }
+      updatedTestimonial = db.updateTestimonial(id, { review, rating }, adminUser);
+    } else if (action === 'APPROVE') {
+      if (review !== undefined || rating !== undefined) {
+        db.updateTestimonial(id, { review, rating }, adminUser);
+      }
       updatedTestimonial = db.approveTestimonial(id, adminUser);
     } else if (action === 'REJECT') {
       updatedTestimonial = db.rejectTestimonial(id, adminUser);
@@ -59,10 +69,19 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: `Invalid action: ${action}` }, { status: 400 });
     }
 
+    await db.syncTestimonialToSupabase(updatedTestimonial);
+
+    const message =
+      action === 'EDIT'
+        ? 'Testimonial review updated.'
+        : action === 'APPROVE'
+          ? 'Testimonial approved and published to public page!'
+          : 'Testimonial rejected.';
+
     return NextResponse.json({
       success: true,
       testimonial: updatedTestimonial,
-      message: action === 'APPROVE' ? 'Testimonial approved and published to public page!' : 'Testimonial rejected.',
+      message,
     });
   } catch (error: any) {
     return NextResponse.json(

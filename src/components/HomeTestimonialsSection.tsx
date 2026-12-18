@@ -117,38 +117,6 @@ export default function HomeTestimonialsSection({
                   </div>
 
                   <div className="mt-6 pt-5 border-t border-neutral-100 dark:border-neutral-800/80 space-y-3.5">
-                    {/* Receipt thumbnail button */}
-                    {t.proof_image_url && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProof(t)}
-                        className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700/80 bg-neutral-50 dark:bg-neutral-900/50 hover:bg-neutral-100 dark:hover:bg-neutral-900 p-2.5 flex items-center gap-3 transition text-left group/btn"
-                      >
-                        <div className="w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 shrink-0 relative">
-                          <img
-                            src={t.proof_image_url}
-                            alt="Receipt thumbnail"
-                            className="w-full h-full object-cover group-hover/btn:scale-105 transition-transform"
-                          />
-                          <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                            <Eye className="w-3.5 h-3.5 text-white" />
-                          </div>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-medium text-neutral-900 dark:text-white flex items-center gap-1">
-                            <span>Payout Receipt</span>
-                            <ExternalLink className="w-3 h-3 text-neutral-400" />
-                          </div>
-                          <div className="text-[10.5px] text-neutral-500 truncate">
-                            {formattedFx}
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#9D174D] dark:text-pink-300 group-hover/btn:underline shrink-0">
-                          View
-                        </span>
-                      </button>
-                    )}
-
                     {/* Creator Identity */}
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-full bg-[#FCE7F3] dark:bg-[#3D0A23] text-[#9D174D] dark:text-pink-300 font-semibold text-xs flex items-center justify-center shrink-0 border border-[#FBCFE8] dark:border-[#581335]">
@@ -180,7 +148,7 @@ export default function HomeTestimonialsSection({
                 100% Verified Payout Transparency
               </h3>
               <p className="text-sm text-neutral-600 dark:text-neutral-300 max-w-lg mx-auto leading-relaxed">
-                Every creator who receives a completed payout uploads their actual bank or wallet receipt before leaving a 1–5 star review. Check out our public testimonials hub.
+                Every creator who receives a completed payout can leave a verified 1–5 star review. Check out our public testimonials hub.
               </p>
             </div>
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -207,65 +175,11 @@ export default function HomeTestimonialsSection({
             href="/testimonials"
             className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-white dark:bg-[#221C28] border border-neutral-300/80 dark:border-neutral-700/80 text-xs sm:text-sm font-semibold text-neutral-800 dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-600 shadow-xs transition"
           >
-            <span>See all creator reviews & payment receipts</span>
+            <span>See all creator reviews</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>
-
-      {/* Lightbox Receipt Modal */}
-      {selectedProof && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
-          onClick={() => setSelectedProof(null)}
-        >
-          <div
-            className="bg-white dark:bg-[#1A1620] border border-neutral-200 dark:border-neutral-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl relative animate-fade-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm sm:text-base text-neutral-900 dark:text-white">
-                    {selectedProof.creator_name}
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium">
-                    Payment Receipt
-                  </span>
-                </div>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  ${selectedProof.amount_usd.toFixed(2)} USD • Disbursed via {selectedProof.payment_method?.replace(/_/g, ' ') || 'Direct Settlement'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedProof(null)}
-                className="p-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 transition"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="relative rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center max-h-[65vh]">
-              <img
-                src={selectedProof.proof_image_url}
-                alt={`${selectedProof.creator_name} Receipt`}
-                className="w-full h-auto max-h-[65vh] object-contain rounded-xl"
-              />
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500">
-              <span className="italic truncate max-w-sm sm:max-w-md">
-                &ldquo;{selectedProof.review}&rdquo;
-              </span>
-              <span className="shrink-0 text-amber-500 font-semibold">
-                ★ {selectedProof.rating}.0
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

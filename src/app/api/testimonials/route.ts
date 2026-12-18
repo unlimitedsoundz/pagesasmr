@@ -115,11 +115,22 @@ export async function POST(req: NextRequest) {
     const user = await requireUser();
     ensureProofsDir();
 
-    const formData = await req.formData();
-    const payoutId = formData.get('payout_id') as string | null;
-    const ratingStr = formData.get('rating') as string | null;
-    const review = (formData.get('review') as string | null)?.trim();
-    const file = formData.get('proof') as File | null;
+    let payoutId: string | null = null;
+    let ratingStr: string | null = null;
+    let review: string | undefined;
+
+    const contentType = req.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const body = await req.json();
+      payoutId = body.payout_id || null;
+      ratingStr = body.rating !== undefined ? String(body.rating) : null;
+      review = typeof body.review === 'string' ? body.review.trim() : undefined;
+    } else {
+      const formData = await req.formData();
+      payoutId = formData.get('payout_id') as string | null;
+      ratingStr = formData.get('rating') as string | null;
+      review = (formData.get('review') as string | null)?.trim();
+    }
 
     if (!payoutId) {
       return NextResponse.json({ error: 'Payout ID is required.' }, { status: 400 });
@@ -136,28 +147,6 @@ export async function POST(req: NextRequest) {
     if (!review || review.length < 10) {
       return NextResponse.json(
         { error: 'Please write a brief review (at least 10 characters) about your payout experience.' },
-        { status: 400 }
-      );
-    }
-
-    if (!file) {
-      return NextResponse.json(
-        { error: 'Proof of payout is mandatory. Please upload a screenshot of your bank, wallet, or mobile money receipt.' },
-        { status: 400 }
-      );
-    }
-
-    if (file.size > MAX_PROOF_SIZE_BYTES) {
-      return NextResponse.json(
-        { error: 'Proof image exceeds the 12MB size limit. Please upload a smaller image.' },
-        { status: 400 }
-      );
-    }
-
-    const mime = file.type || '';
-    if (!ALLOWED_MIME_TYPES.includes(mime)) {
-      return NextResponse.json(
-        { error: 'Invalid file format. Please upload a JPG, PNG, or WebP screenshot.' },
         { status: 400 }
       );
     }
@@ -183,48 +172,9 @@ export async function POST(req: NextRequest) {
     const existing = db.getTestimonialByPayoutId(payoutId);
     if (existing) {
       return NextResponse.json(
-        { error: 'A review and proof have already been submitted for this payout.' },
+        { error: 'A review has already been submitted for this payout.' },
         { status: 400 }
       );
-    }
-
-    let ext = '.png';
-    if (mime === 'image/jpeg' || mime === 'image/jpg') ext = '.jpg';
-    else if (mime === 'image/webp') ext = '.webp';
-
-    const uniqueName = `proof-${user.id}-${payoutId.slice(0, 8)}-${Date.now()}${ext}`;
-    const filePath = path.join(PROOFS_DIR, uniqueName);
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Save to local disk
-    try {
-      fs.writeFileSync(filePath, buffer);
-    } catch (fsErr) {
-      console.warn('Local proof write warning:', fsErr);
-    }
-
-    // Upload to Supabase storage proofs bucket
-    let proofImageUrl = `/api/testimonials/proofs/${uniqueName}`;
-    try {
-      const { error: supaErr } = await supabaseAdmin.storage
-        .from('proofs')
-        .upload(uniqueName, buffer, {
-          contentType: mime,
-          upsert: true,
-        });
-
-      if (!supaErr) {
-        const { data: publicData } = supabaseAdmin.storage
-          .from('proofs')
-          .getPublicUrl(uniqueName);
-        if (publicData?.publicUrl) {
-          proofImageUrl = publicData.publicUrl;
-        }
-      }
-    } catch (storageErr) {
-      console.warn('Supabase proofs storage exception:', storageErr);
     }
 
     const userProfile = db.getProfileById(user.id);
@@ -241,14 +191,16 @@ export async function POST(req: NextRequest) {
       payment_method: payout.payment_method,
       rating,
       review,
-      proof_image_url: proofImageUrl,
+      proof_image_url: '',
       status: 'PENDING',
     });
+
+    await db.syncTestimonialToSupabase(testimonial);
 
     return NextResponse.json({
       success: true,
       testimonial,
-      message: 'Testimonial and proof of payout submitted successfully!',
+      message: 'Review submitted successfully!',
     });
   } catch (error: any) {
     console.error('Error creating testimonial:', error);

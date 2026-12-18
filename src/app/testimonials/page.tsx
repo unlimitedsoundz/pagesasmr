@@ -354,42 +354,6 @@ export default function TestimonialsPage() {
                           &ldquo;{t.review}&rdquo;
                         </p>
                       </div>
-
-                      {/* Uploaded Receipt Preview */}
-                      {t.proof_image_url && (
-                        <div className="mt-6 pt-4 border-t border-neutral-100 dark:border-neutral-800">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedProof(t)}
-                            className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700/80 bg-neutral-50 dark:bg-neutral-900/50 hover:bg-neutral-100 dark:hover:bg-neutral-900 p-3 flex items-center gap-3 transition text-left group"
-                          >
-                            <div className="w-14 h-14 rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 shrink-0 relative">
-                              <img
-                                src={t.proof_image_url}
-                                alt="Uploaded Payment Receipt"
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                              />
-                              <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Eye className="w-4 h-4 text-white" />
-                              </div>
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-medium text-neutral-900 dark:text-white flex items-center gap-1.5">
-                                <span>Uploaded Payout Receipt</span>
-                                <ExternalLink className="w-3 h-3 text-neutral-400" />
-                              </div>
-                              <div className="text-[11px] text-neutral-500 truncate mt-0.5">
-                                {t.payment_method ? t.payment_method.replace(/_/g, ' ') : 'Settlement Receipt'} • Click to view full proof
-                              </div>
-                            </div>
-
-                            <span className="text-xs font-medium text-[#9D174D] dark:text-pink-300 group-hover:underline shrink-0 pr-1">
-                              View Receipt
-                            </span>
-                          </button>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -432,65 +396,6 @@ export default function TestimonialsPage() {
           </div>
         </section>
       </main>
-
-      {/* Lightbox Zoom Modal for Uploaded Receipt */}
-      {selectedProof && (
-        <div
-          onClick={() => setSelectedProof(null)}
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto cursor-zoom-out animate-fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white dark:bg-[#1A1620] border border-neutral-200 dark:border-neutral-700 rounded-2xl shadow-2xl p-5 sm:p-6 text-neutral-900 dark:text-neutral-100 my-8 cursor-default"
-          >
-            <button
-              onClick={() => setSelectedProof(null)}
-              className="absolute top-4 right-4 p-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-              title="Close (Esc)"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="space-y-1 mb-4 pr-10">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-semibold">
-                <FileText className="w-3.5 h-3.5" />
-                <span>Uploaded Payment Receipt</span>
-              </div>
-              <h3 className="text-xl font-serif font-medium text-neutral-900 dark:text-white">
-                {selectedProof.creator_name}&apos;s Payout Receipt
-              </h3>
-              <p className="text-xs text-neutral-500">
-                ${selectedProof.amount_usd.toFixed(2)} USD • Disbursed via {selectedProof.payment_method?.replace(/_/g, ' ') || 'Direct Settlement'}
-              </p>
-            </div>
-
-            <div className="relative rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center max-h-[65vh]">
-              <img
-                src={selectedProof.proof_image_url}
-                alt={`${selectedProof.creator_name} Receipt`}
-                className="w-full h-auto max-h-[65vh] object-contain rounded-xl"
-              />
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <Star
-                    key={s}
-                    className={`w-3.5 h-3.5 ${s <= selectedProof.rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-300 dark:text-neutral-700'}`}
-                  />
-                ))}
-                <span className="ml-1 text-neutral-600 dark:text-neutral-400 italic truncate max-w-xs sm:max-w-md">
-                  &ldquo;{selectedProof.review}&rdquo;
-                </span>
-              </div>
-              <div className="text-[11px] text-neutral-400 shrink-0">
-                Submitted on {new Date(selectedProof.created_at).toLocaleDateString()}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

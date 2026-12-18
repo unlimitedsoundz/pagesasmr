@@ -4185,6 +4185,30 @@ class PagesDatabaseService {
     return item;
   }
 
+  updateTestimonial(
+    id: string,
+    updates: { review?: string; rating?: number },
+    adminUser?: Profile
+  ): Testimonial {
+    this.reload();
+    const item = (this.data.testimonials || []).find((t) => t.id === id);
+    if (!item) throw new Error('Testimonial not found.');
+    if (updates.review !== undefined) {
+      const trimmed = updates.review.trim();
+      if (!trimmed) throw new Error('Review text cannot be empty.');
+      item.review = trimmed;
+    }
+    if (updates.rating !== undefined) {
+      const parsed = Math.max(1, Math.min(5, Math.round(Number(updates.rating))));
+      if (!Number.isNaN(parsed)) {
+        item.rating = parsed;
+      }
+    }
+    this.save();
+    this.syncTestimonialToSupabase(item).catch(() => {});
+    return item;
+  }
+
   approveTestimonial(id: string, adminUser?: Profile): Testimonial {
     this.reload();
     const item = (this.data.testimonials || []).find((t) => t.id === id);

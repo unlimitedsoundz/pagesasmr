@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Star, ShieldCheck, UploadCloud, CheckCircle2, AlertCircle, Loader2, Sparkles, X, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Star, CheckCircle2, AlertCircle, Loader2, X, ArrowRight } from 'lucide-react';
 import { PayoutRequest } from '@/types';
 
 interface MandatoryTestimonialModalProps {
@@ -17,13 +17,9 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
   const [rating, setRating] = useState<number>(5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [review, setReview] = useState('');
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const markPayoutPrompted = (payoutId: string) => {
     try {
@@ -95,51 +91,6 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
     setPendingPayouts([]);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setErrorMsg('');
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please upload a valid image (PNG, JPG, or WebP).');
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      setErrorMsg('Image size exceeds 12MB limit.');
-      return;
-    }
-
-    setProofFile(file);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setProofPreview(ev.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please drop an image file (PNG, JPG, or WebP).');
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      setErrorMsg('Image size exceeds 12MB limit.');
-      return;
-    }
-
-    setProofFile(file);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setProofPreview(ev.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePayout) return;
@@ -155,22 +106,16 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
       return;
     }
 
-    if (!proofFile) {
-      setErrorMsg('Proof of payout is required. Please upload a screenshot of your bank, wallet, or mobile money receipt.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('payout_id', activePayout.id);
-      formData.append('rating', rating.toString());
-      formData.append('review', review.trim());
-      formData.append('proof', proofFile);
-
       const res = await fetch('/api/testimonials', {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          payout_id: activePayout.id,
+          rating,
+          review: review.trim(),
+        }),
       });
 
       const data = await res.json();
@@ -190,8 +135,6 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
           markPayoutPrompted(pendingPayouts[nextIdx].id);
           setReview('');
           setRating(5);
-          setProofFile(null);
-          setProofPreview(null);
           setSubmittedSuccess(false);
         } else {
           setPendingPayouts([]);
@@ -243,9 +186,9 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
             <div className="w-16 h-16 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-9 h-9" />
             </div>
-            <h3 className="text-xl font-serif font-medium text-neutral-900 dark:text-white">Review & Receipt Verified!</h3>
+            <h3 className="text-xl font-serif font-medium text-neutral-900 dark:text-white">Review Submitted!</h3>
             <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 max-w-sm mx-auto leading-relaxed">
-              Thank you for uploading your proof of payout. Your review is now published on the public testimonials page.
+              Thank you for sharing your payout experience. Your review will appear on the public testimonials page once approved.
             </p>
           </div>
         ) : (
@@ -259,7 +202,7 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
                 Your Payout Is Here! 🎉
               </h2>
               <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed max-w-md mx-auto">
-                We'd love to hear how your payout went! Drop a quick rating, review, and upload your payment receipt below.
+                We&apos;d love to hear how your payout went! Drop a quick rating and review below.
               </p>
             </div>
 
@@ -334,64 +277,6 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
               </div>
             </div>
 
-            {/* Proof of Payout Upload */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider">
-                Upload Payout Receipt * (Screenshot / SMS)
-              </label>
-
-              {proofPreview ? (
-                <div className="relative rounded-xl overflow-hidden border border-emerald-500/40 bg-emerald-50/30 dark:bg-emerald-950/20 p-2.5 flex items-center gap-3">
-                  <img
-                    src={proofPreview}
-                    alt="Payout Receipt Preview"
-                    className="w-16 h-16 object-cover rounded-lg border border-neutral-200 dark:border-neutral-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-neutral-900 dark:text-white truncate">{proofFile?.name}</div>
-                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Ready to upload ({(proofFile!.size / 1024 / 1024).toFixed(2)} MB)</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProofFile(null);
-                      setProofPreview(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                    className="p-1.5 text-neutral-400 hover:text-neutral-700 dark:hover:text-white rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 transition"
-                    title="Remove image"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <div
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 dark:hover:border-neutral-500 rounded-xl p-4 sm:p-5 text-center cursor-pointer bg-[#FDF0F5]/40 dark:bg-neutral-900/40 hover:bg-[#FDF0F5]/70 dark:hover:bg-neutral-900/70 transition group"
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/jpg"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <UploadCloud className="w-8 h-8 mx-auto text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-300 transition-colors mb-1.5" />
-                  <div className="text-xs font-medium text-neutral-800 dark:text-neutral-200">
-                    Click to select or drag & drop payout receipt
-                  </div>
-                  <div className="text-[11px] text-neutral-500 mt-1">
-                    Bank SMS alert, mobile banking screenshot, or wallet receipt (PNG, JPG, WebP max 12MB)
-                  </div>
-                </div>
-              )}
-            </div>
-
             {/* Error Message */}
             {errorMsg && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs">
@@ -410,11 +295,11 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
                 {submitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Submitting Review & Receipt...</span>
+                    <span>Submitting Review...</span>
                   </>
                 ) : (
                   <>
-                    <span>Submit Review & Receipt</span>
+                    <span>Submit Review</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -430,7 +315,7 @@ export default function MandatoryTestimonialModal({ onSuccess }: MandatoryTestim
             </div>
 
             <p className="text-[11px] text-neutral-500 text-center">
-              Your review and receipt will appear on The Pink Room public testimonials page.
+              Your review will appear on the public testimonials page after approval.
             </p>
           </form>
         )}

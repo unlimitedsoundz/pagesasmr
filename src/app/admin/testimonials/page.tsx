@@ -12,7 +12,6 @@ import {
   Clock,
   ExternalLink,
   Search,
-  Eye,
   RotateCw,
   MessageSquare,
   ShieldAlert,
@@ -20,6 +19,8 @@ import {
   AlertTriangle,
   Receipt,
   User,
+  Pencil,
+  Save,
 } from 'lucide-react';
 import { Testimonial } from '@/types';
 import { useToast } from '@/components/ToastProvider';
@@ -32,8 +33,10 @@ export default function AdminTestimonialsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProof, setSelectedProof] = useState<Testimonial | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editReviewText, setEditReviewText] = useState('');
+  const [editRating, setEditRating] = useState<number>(5);
 
   const loadData = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -57,6 +60,52 @@ export default function AdminTestimonialsPage() {
   useEffect(() => {
     loadData(false);
   }, []);
+
+  const startEditing = (t: Testimonial) => {
+    setEditingId(t.id);
+    setEditReviewText(t.review || '');
+    setEditRating(t.rating || 5);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditReviewText('');
+    setEditRating(5);
+  };
+
+  const handleSaveEdit = async (t: Testimonial, approveAfterSave = false) => {
+    const trimmed = editReviewText.trim();
+    if (!trimmed) {
+      toast.error('Review text cannot be empty.');
+      return;
+    }
+    setActionLoadingId(t.id);
+    try {
+      const res = await fetch('/api/admin/testimonials', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: t.id,
+          action: approveAfterSave ? 'APPROVE' : 'EDIT',
+          review: trimmed,
+          rating: editRating,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save review');
+      toast.success(
+        approveAfterSave
+          ? `Saved edits and approved review by ${t.creator_name}.`
+          : `Updated review by ${t.creator_name}.`
+      );
+      cancelEditing();
+      await loadData(true);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
 
   const handleApprove = async (t: Testimonial) => {
     setActionLoadingId(t.id);
@@ -159,7 +208,7 @@ export default function AdminTestimonialsPage() {
             Testimonials & Reviews Moderation
           </h1>
           <p className="text-xs text-neutral-300 font-medium max-w-2xl">
-            Review creator payout testimonials and bank receipts before they appear publicly on the public testimonials showcase across both platforms.
+            Review and edit creator payout testimonials before they appear publicly on the testimonials showcase across both platforms.
           </p>
         </div>
 
@@ -405,90 +454,144 @@ export default function AdminTestimonialsPage() {
 
                   {/* Rating Stars & Payout Details */}
                   <div className="flex items-center justify-between gap-2 p-2.5 bg-neutral-50 rounded-lg text-xs">
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                          key={star}
-                          className={`w-4 h-4 ${
-                            star <= (t.rating || 5)
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-neutral-300'
-                          }`}
-                        />
-                      ))}
-                      <span className="font-bold text-neutral-900 ml-1">
-                        {t.rating || 5}/5 Stars
-                      </span>
-                    </div>
+                    {editingId === t.id ? (
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setEditRating(star)}
+                            className="p-0.5 hover:scale-110 transition-transform"
+                            title={`Set ${star} stars`}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                star <= editRating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-neutral-300'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                        <span className="font-bold text-neutral-900 ml-1">
+                          {editRating}/5 Stars
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-4 h-4 ${
+                              star <= (t.rating || 5)
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-neutral-300'
+                            }`}
+                          />
+                        ))}
+                        <span className="font-bold text-neutral-900 ml-1">
+                          {t.rating || 5}/5 Stars
+                        </span>
+                      </div>
+                    )}
 
                     <div className="font-medium text-neutral-700">
                       Payout: <strong className="text-black font-mono">${(t.amount_usd || 0).toFixed(2)} USD</strong>
                     </div>
                   </div>
 
-                  {/* Review Text Quote */}
-                  <div className="p-3 bg-white rounded-lg border border-neutral-100 text-xs text-neutral-800 leading-relaxed italic border-l-4 border-rose-400">
-                    &ldquo;{t.review}&rdquo;
-                  </div>
-
-                  {/* Proof Receipt Preview Button */}
-                  {t.proof_image_url && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProof(t)}
-                      className="w-full rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 p-2.5 flex items-center justify-between gap-3 transition-colors text-left group"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded border border-neutral-300 overflow-hidden bg-white shrink-0 relative">
-                          <img
-                            src={t.proof_image_url}
-                            alt="Receipt"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-neutral-900 truncate flex items-center gap-1">
-                            <span>Uploaded Payment Receipt</span>
-                            <Eye className="w-3 h-3 text-neutral-400" />
-                          </p>
-                          <p className="text-[10px] text-neutral-500 truncate">
-                            {t.payment_method?.replace(/_/g, ' ') || 'Settlement'} • Click to view full proof image
-                          </p>
-                        </div>
+                  {/* Review Text Quote / Inline Editor */}
+                  {editingId === t.id ? (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={4}
+                        value={editReviewText}
+                        onChange={(e) => setEditReviewText(e.target.value)}
+                        className="w-full p-3 rounded-lg border border-neutral-300 focus:border-black focus:outline-none text-xs text-neutral-900 leading-relaxed bg-white"
+                        placeholder="Edit creator review text..."
+                      />
+                      <div className="flex items-center justify-between text-[10px] text-neutral-500">
+                        <span>Editing review before publishing</span>
+                        <span>{editReviewText.trim().length} characters</span>
                       </div>
-
-                      <span className="text-[11px] font-bold text-[#7B1E4B] group-hover:underline shrink-0 pr-1">
-                        Inspect
-                      </span>
-                    </button>
+                    </div>
+                  ) : (
+                    <div className="p-3 bg-white rounded-lg border border-neutral-100 text-xs text-neutral-800 leading-relaxed italic border-l-4 border-rose-400">
+                      &ldquo;{t.review}&rdquo;
+                    </div>
                   )}
                 </div>
 
                 {/* Card Action Buttons */}
                 <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {t.status !== 'APPROVED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(t)}
-                        disabled={isActing}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Approve & Publish</span>
-                      </button>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {editingId === t.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEdit(t, false)}
+                          disabled={isActing}
+                          className="px-3 py-1.5 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Save Changes</span>
+                        </button>
+                        {t.status !== 'APPROVED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleSaveEdit(t, true)}
+                            disabled={isActing}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Save &amp; Approve</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={cancelEditing}
+                          disabled={isActing}
+                          className="px-3 py-1.5 rounded-lg border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition-colors disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {t.status !== 'APPROVED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleApprove(t)}
+                            disabled={isActing}
+                            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Approve &amp; Publish</span>
+                          </button>
+                        )}
 
-                    {t.status !== 'REJECTED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleReject(t)}
-                        disabled={isActing}
-                        className="px-3.5 py-1.5 rounded-lg border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition-colors flex items-center gap-1 disabled:opacity-50"
-                      >
-                        <X className="w-3.5 h-3.5 text-neutral-500" />
-                        <span>{t.status === 'APPROVED' ? 'Unpublish' : 'Reject'}</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditing(t)}
+                          disabled={isActing}
+                          className="px-3 py-1.5 rounded-lg border border-neutral-300 hover:border-black text-neutral-800 text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-neutral-600" />
+                          <span>Edit</span>
+                        </button>
+
+                        {t.status !== 'REJECTED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReject(t)}
+                            disabled={isActing}
+                            className="px-3.5 py-1.5 rounded-lg border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition-colors flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <X className="w-3.5 h-3.5 text-neutral-500" />
+                            <span>{t.status === 'APPROVED' ? 'Unpublish' : 'Reject'}</span>
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -505,73 +608,6 @@ export default function AdminTestimonialsPage() {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* High-Resolution Receipt Modal */}
-      {selectedProof && (
-        <div
-          onClick={() => setSelectedProof(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl p-6 text-neutral-900 my-8 space-y-4"
-          >
-            <div className="flex items-start justify-between border-b border-neutral-200 pb-3">
-              <div>
-                <h3 className="font-serif text-lg font-bold text-black flex items-center gap-2">
-                  <span>Payment Proof Receipt</span>
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  Submitted by {selectedProof.creator_name} ({selectedProof.creator_email}) • Payout #{selectedProof.payout_id.slice(0, 8)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedProof(null)}
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-black hover:bg-neutral-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="bg-neutral-100 rounded-xl overflow-hidden border border-neutral-200 flex items-center justify-center max-h-[65vh]">
-              <img
-                src={selectedProof.proof_image_url}
-                alt="Payment Proof Receipt"
-                className="w-full h-auto max-h-[65vh] object-contain"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <div className="text-xs text-neutral-600">
-                Amount: <strong className="text-black font-mono">${(selectedProof.amount_usd || 0).toFixed(2)} USD</strong>
-              </div>
-              <div className="flex items-center gap-2">
-                {selectedProof.status !== 'APPROVED' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleApprove(selectedProof);
-                      setSelectedProof(null);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Approve & Publish</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedProof(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       )}
     </div>
