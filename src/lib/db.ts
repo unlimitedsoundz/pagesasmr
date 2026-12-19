@@ -2955,6 +2955,7 @@ class PagesDatabaseService {
       processing_status?: ProcessingStatus;
     }
   ): Promise<{ profile: Profile; submission: Submission }> {
+    await this.getProfileByIdAsync(creatorId);
     const res = this.submitCreatorSample(creatorId, sampleData);
     const ver = this.data.submission_versions.find(
       (v) => v.submission_id === res.submission.id && v.version_number === 1

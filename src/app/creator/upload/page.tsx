@@ -76,7 +76,7 @@ export default function CreatorUploadPage() {
   const [compressionQuality, setCompressionQuality] = useState<'balanced' | 'high'>('balanced');
 
   // Audition Gate State
-  const [sampleStatus, setSampleStatus] = useState<SampleStatus>('APPROVED');
+  const [sampleStatus, setSampleStatus] = useState<SampleStatus>('NOT_SUBMITTED');
   const [sampleReviewNotes, setSampleReviewNotes] = useState<string | null>(null);
   const [agreementSigned, setAgreementSigned] = useState<boolean | null>(null);
   const [payoutConfigured, setPayoutConfigured] = useState<boolean | null>(null);
